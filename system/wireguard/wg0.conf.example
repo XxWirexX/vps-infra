@@ -1,0 +1,22 @@
+# Modèle de /etc/wireguard/wg0.conf. Ne pas copier à la main : setup.sh le remplit et pose la vraie config.
+#
+# Réseau du VPN : 10.8.0.0/24, le serveur est 10.8.0.1. Chaque appareil reçoit une adresse (add-peer.sh).
+
+[Interface]
+Address = 10.8.0.1/24
+ListenPort = 51820
+PrivateKey = __SERVER_PRIVATE_KEY__
+
+# Les appareils du VPN peuvent sortir sur Internet par le serveur (et rien d'autre) :
+#  - ACCEPT vers l'interface publique du serveur seulement (pas vers les réseaux Docker ni les autres appareils) ;
+#  - les réponses reviennent par la règle ESTABLISHED ;
+#  - MASQUERADE : les serveurs du jeu voient l'IP du VPS, pas 10.8.0.x.
+# -I FORWARD 1 : devant les règles de Docker, qui mettent la politique FORWARD à DROP.
+PostUp = iptables -I FORWARD 1 -i wg0 -o __PUBLIC_IFACE__ -j ACCEPT
+PostUp = iptables -I FORWARD 1 -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+PostUp = iptables -t nat -A POSTROUTING -s 10.8.0.0/24 -o __PUBLIC_IFACE__ -j MASQUERADE
+PostDown = iptables -D FORWARD -i wg0 -o __PUBLIC_IFACE__ -j ACCEPT
+PostDown = iptables -D FORWARD -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+PostDown = iptables -t nat -D POSTROUTING -s 10.8.0.0/24 -o __PUBLIC_IFACE__ -j MASQUERADE
+
+# Les appareils sont ajoutés en dessous par add-peer.sh (un bloc [Peer] chacun).
