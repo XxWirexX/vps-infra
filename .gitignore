@@ -14,3 +14,8 @@ data/
 traefik/dynamic/maintenance-*.yml
 # Routes des sites générées par le panel admin (l'état est dans admin/data/sites.json)
 traefik/dynamic/site-*.yml
+
+# WireGuard : clés et config réelle (vivent dans /etc/wireguard sur le serveur, jamais ici)
+system/wireguard/*.key
+system/wireguard/wg0.conf
+system/wireguard/*.client.conf
