@@ -1,12 +1,12 @@
 name: Services
 
-# Construit les images du panel admin et du hub à chaque modification,
+# Construit les images des services à chaque modification,
 # pour repérer une erreur avant le déploiement sur le serveur.
 on:
   push:
-    paths: ["admin/**", "hub/**", ".github/workflows/services.yml"]
+    paths: ["admin/**", "hub/**", "portier/**", "logs-mcp/**", ".github/workflows/services.yml"]
   pull_request:
-    paths: ["admin/**", "hub/**"]
+    paths: ["admin/**", "hub/**", "portier/**", "logs-mcp/**"]
 
 jobs:
   build:
@@ -14,7 +14,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [admin, hub]
+        service: [admin, hub, portier, logs-mcp]
     steps:
       - uses: actions/checkout@v4
       - run: docker build ${{ matrix.service }}
+
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [portier, logs-mcp]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test

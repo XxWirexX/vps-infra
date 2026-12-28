@@ -15,7 +15,7 @@ function cfg() {
 }
 
 /** Sous-domaines que le panel ne doit jamais attribuer (gérés ailleurs, en labels). */
-const RESERVED_SUBDOMAINS = new Set(['admin', 'auth', 'hub', 'www'])
+const RESERVED_SUBDOMAINS = new Set(['admin', 'auth', 'hub', 'logs-mcp', 'www'])
 
 /** Préfixe des fichiers Traefik générés par le panel. */
 const FILE_PREFIX = 'site-'
