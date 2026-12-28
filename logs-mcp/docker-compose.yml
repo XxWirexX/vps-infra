@@ -1,0 +1,56 @@
+services:
+  logs-mcp:
+    build: .
+    container_name: logs-mcp
+    restart: unless-stopped
+    depends_on: [docker-proxy]
+    environment:
+      DOCKER_URL: http://docker-proxy:2375
+      OAUTH_ISSUER: https://auth.wireredblue.xyz
+      # Exactement l'URL collée dans Claude, et la même que dans OAUTH_RESOURCES du portier
+      OAUTH_RESOURCE: https://logs-mcp.wireredblue.xyz/mcp
+      # Clé publique du portier, lue par le réseau interne
+      OAUTH_JWKS_URL: http://portier:3000/oauth/jwks
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    networks:
+      - proxy
+      - docker-api
+    labels:
+      # Pas de middleware portier@docker : Claude ne sait pas remplir une page de connexion.
+      # C'est logs-mcp qui vérifie le token OAuth donné par le portier.
+      - traefik.enable=true
+      - traefik.http.routers.logs-mcp.rule=Host(`logs-mcp.wireredblue.xyz`)
+      - traefik.http.routers.logs-mcp.entrypoints=websecure
+      - traefik.http.services.logs-mcp.loadbalancer.server.port=3000
+
+  # Seul conteneur à toucher le socket Docker. Il ne laisse passer que deux lectures :
+  # la liste des conteneurs et leurs logs. Pas d'inspect (qui montre les .env), pas d'écriture.
+  docker-proxy:
+    image: wollomatic/socket-proxy:1
+    container_name: logs-docker-proxy
+    restart: unless-stopped
+    # Groupe docker du serveur, pour avoir le droit de lire le socket : getent group docker
+    user: "65534:${DOCKER_GID:?à définir dans .env, voir .env.example}"
+    command:
+      - -loglevel=warn
+      - -listenip=0.0.0.0
+      - -allowfrom=logs-mcp
+      - -allowGET=/containers/(json|[a-f0-9]{64}/logs)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    networks:
+      - docker-api
+
+networks:
+  proxy:
+    external: true
+  # Réseau fermé, sans accès à Internet, partagé uniquement par ces deux conteneurs
+  docker-api:
+    internal: true

@@ -2,9 +2,11 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { deleteCookie } from 'hono/cookie'
 import { verifyTotp } from './totp.js'
-import { getSession, createSession, COOKIE_NAME } from './session.js'
+import { getSession, createSession, clearRecentLogin, COOKIE_NAME } from './session.js'
 import { escapeHtml, isSafeRedirect, safeRd } from './utils.js'
 import passkeyApp from './passkey.js'
+import { createOAuthApp } from './oauth.js'
+import { initOAuthStore } from './oauth-store.js'
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -325,6 +327,17 @@ const app = new Hono()
 
 app.route('/passkey', passkeyApp)
 
+// OAuth pour les serveurs MCP : actif seulement si OAUTH_RESOURCES est défini
+const oauthResources = (process.env.OAUTH_RESOURCES ?? '').split(',').map(s => s.trim()).filter(Boolean)
+if (oauthResources.length > 0) {
+  await initOAuthStore()
+  app.route('/', createOAuthApp({
+    issuer:    process.env.RP_ORIGIN ?? AUTH_BASE_URL,
+    resources: oauthResources,
+    loginPage: (rd) => loginPage({ rd }),
+  }))
+}
+
 app.get('/', async (c) => {
   if (!process.env.SESSION_SECRET) {
     console.error('SESSION_SECRET manquant dans .env')
@@ -417,6 +430,7 @@ app.post('/login', async (c) => {
 app.post('/logout', (c) => {
   const domain = process.env.COOKIE_DOMAIN || undefined
   deleteCookie(c, COOKIE_NAME, { path: '/', ...(domain ? { domain } : {}) })
+  clearRecentLogin(c)
   return c.redirect('/', 303)
 })
 
